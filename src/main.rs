@@ -63,8 +63,10 @@ impl Default for DigitSettings {
 	}
 }
 
-/// 单个实例的强制刷新周期（秒），对抗设备重置等未发事件的画面丢失
-const FORCE_REFRESH_PERIOD: u32 = 15;
+/// 单个实例的强制刷新周期（秒），对抗设备重置等未发事件的画面丢失。
+/// 只补发「内容没变」的键；内容变化仍按秒即时重绘。30s 在保住静默丢失自愈的同时，
+/// 把这类补发流量降到约每实例每分钟 2 张；代价是单帧静默丢失或发送失败最长约 30s 才被纠正。
+const FORCE_REFRESH_PERIOD: u32 = 30;
 /// 单次 tick 允许发送的 setImage 上限（熔断，防止对宿主/设备的突发洪峰）
 const MAX_IMAGES_PER_TICK: u32 = 20;
 /// 全量失效的最小间隔，防止设备重连抖动引发重绘风暴
@@ -265,7 +267,7 @@ async fn tick_loop() {
 		let mut sent: u32 = 0;
 
 		for instance in visible_instances(DigitAction::UUID).await {
-			// 计算并比对缓存；不持锁跨 await，发送成功前不更新缓存
+			// 计算并比对缓存；不持锁跨 await。缓存先置位，发送失败时留给强制刷新重试
 			let pending = {
 				let settings_map = SETTINGS.lock().unwrap();
 				let Some(settings) = settings_map.get(&instance.instance_id) else {

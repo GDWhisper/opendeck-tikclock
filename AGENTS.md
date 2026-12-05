@@ -44,7 +44,7 @@ Key mechanisms — **do not remove these when refactoring**, each guards against
 | Differential rendering | `LAST_TEXT` cache | Only re-send an image when the displayed text changed; avoids flooding the device 1×/sec per key |
 | Image depends only on `(text, settings)` | invariant across `text_for` + `style::render_svg` | `LAST_TEXT` caches *text*, not pixels — safe only while this holds. Settings changes always force a send via `did_receive_settings` → `redraw_instance` |
 | Aligned tick | top of `tick_loop` | Sleeps to the next wall-clock second boundary so all keys flip together |
-| Forced refresh with phase stagger | `FORCE_REFRESH_PERIOD`, `instance_phase()` | Devices silently drop images (reset/reconnect); each instance re-sends every 15 s, hashed to different ticks |
+| Forced refresh with phase stagger | `FORCE_REFRESH_PERIOD`, `instance_phase()` | Devices silently drop images (reset/reconnect); each unchanged instance re-sends every 30 s, hashed to different ticks. Changed keys still redraw every second; the 30 s sweep keeps the self-heal while halving this traffic (worst-case correction for a silent loss or a failed send doubles to ~30 s) |
 | Per-tick circuit breaker | `MAX_IMAGES_PER_TICK` | Caps burst image sends; over-budget instances get their cache evicted and retry next tick |
 | Debounced full invalidation | `invalidate_all()`, `MIN_INVALIDATE_INTERVAL` | Device connect / system wake clears caches, debounced so reconnect flapping can't cause a redraw storm |
 | Color whitelist | `safe_color()` | Settings values are interpolated into SVG; only `#hex` passes, preventing SVG injection |
